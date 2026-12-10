@@ -20,7 +20,7 @@ function readSaved() {
   } catch { return new Map(); }
 }
 const saved = readSaved();
-let nav = "all", type = "all", limit = 6;
+let viewingSaved = false, type = "all", limit = 6;
 let filters, shownItems = new Map();
 // API 값을 textContent로 넣어 카드에 외부 HTML이 실행되지 않게 한다.
 function el(tag, cls, value) {
@@ -58,18 +58,21 @@ function scrollResults() {
   $("results").focus({preventScroll: true});
   $("results").scrollIntoView({block:"start"});
 }
-// 현재 메뉴와 활동 유형에 맞춰 버튼의 선택 상태를 갱신한다.
+// 저장 목록과 결과 필터의 선택 상태를 갱신한다.
 function drawControls() {
-  document.querySelectorAll("[data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === nav)));
+  $("saved-nav").setAttribute("aria-pressed", String(viewingSaved));
   $("saved-count").textContent = saved.size;
-  const choices = nav === "movie" ? ["movie"] : nav === "culture" ? ["all","exhibit","show","other"] : ["all","exhibit","show","movie","other"];
-  $("type-tabs").replaceChildren(...choices.map(key => control(types[key], type === key, () => {
-    type = key; limit = 6; drawControls(); render();
-    [...$("type-tabs").children].find(b => b.textContent === types[key])?.focus({preventScroll:true});
-  })));
+  const choices = ["all","culture","exhibit","show","movie","other"];
+  $("type-tabs").replaceChildren(...choices.map(key => {
+    const label = key === "culture" ? "문화행사" : types[key];
+    return control(label, type === key, () => {
+      type = key; limit = 6; drawControls(); render();
+      [...$("type-tabs").children].find(b => b.textContent === label)?.focus({preventScroll:true});
+    });
+  }));
 }
-function changeNav(next, scroll = true) {
-  nav = next; type = next === "movie" ? "movie" : "all"; limit = 6;
+function changeView(savedView, scroll = true) {
+  viewingSaved = savedView; type = "all"; limit = 6;
   $("free").checked = false;
   drawControls(); render();
   if (scroll) scrollResults();
@@ -159,19 +162,21 @@ async function load(groupName) {
   group.mode = mode; group.items = items; render();
 }
 function relevantGroups() {
-  if (nav === "saved") return [];
-  if (nav === "movie" || type === "movie") return ["movies"];
-  if (nav === "culture" || type !== "all") return ["events"];
+  if (viewingSaved) return [];
+  if (type === "movie") return ["movies"];
+  if (type !== "all") return ["events"];
   return ["events","movies"];
 }
 // 지역·날짜·시간·예산과 활동 유형·무료 여부를 적용한다.
 function selectItems() {
-  let items = nav === "saved" ? [...saved.values()].reverse()
+  let items = viewingSaved ? [...saved.values()].reverse()
     : relevantGroups().flatMap(key => sourceGroups[key].items).filter(item => fits(item, filters));
-  items = items.filter(item => (type === "all" || type === item.type) && (!$("free").checked || item.price === 0));
-  if (nav === "saved") return items;
-  // 발견 화면에서는 첫 줄에서 문화행사와 영화 모두를 비교할 수 있게 한다.
-  if (nav === "all" && type === "all") {
+  items = items.filter(item => {
+    const matchesType = type === "all" || type === item.type || (type === "culture" && item.type !== "movie");
+    return matchesType && (!$("free").checked || item.price === 0);
+  });
+  // 전체 검색에서는 첫 줄에서 문화행사와 영화 모두를 비교할 수 있게 한다.
+  if (!viewingSaved && type === "all") {
     const movie = items.findIndex(item => item.type === "movie");
     if (movie > 2) items.splice(2, 0, ...items.splice(movie,1));
   }
@@ -238,10 +243,10 @@ function card(item) {
 }
 // 로딩, 연결 오류, 빈 결과를 구분하고 화면에 현재 검색 결과를 그린다.
 function render() {
-  const labels = {all:"내 공강에 어울리는 활동", culture:"서울 문화행사", movie:"최근 박스오피스 영화", saved:"저장한 활동"};
-  $("results-title").textContent = labels[nav];
-  $("results-desc").textContent = nav === "saved" ? "이 브라우저에 저장한 활동을 다시 볼 수 있어요."
-    : nav === "movie" || type === "movie" ? "일별 관객 수 기준 순위예요. 상영 회차와 요금은 극장에서 확인하세요."
+  const labels = {culture:"서울 문화행사", movie:"최근 박스오피스 영화"};
+  $("results-title").textContent = viewingSaved ? "저장한 활동" : labels[type] || "내 공강에 어울리는 활동";
+  $("results-desc").textContent = viewingSaved ? "이 브라우저에 저장한 활동을 다시 볼 수 있어요."
+    : type === "movie" ? "일별 관객 수 기준 순위예요. 상영 회차와 요금은 극장에서 확인하세요."
     : "공강 시간과 지역에 맞는 문화행사와 영화를 찾아보세요.";
   const groups = relevantGroups();
   const states = {loading:"조회 중",error:"연결 오류",unconfigured:"키 미설정","no-server":"서버 연결 필요",live:"실제 데이터",partial:"일부 결과"};
@@ -270,8 +275,8 @@ function render() {
   shownItems = new Map(items.map(item => [item.id,item]));
   const grid = $("cards"); grid.replaceChildren(...items.slice(0,limit).map(card));
   const loading = groups.some(k => sourceGroups[k].mode === "loading");
-  if (!items.length && (nav === "saved" || loading || groups.some(k => sourceGroups[k].mode === "live"))) {
-    const empty = el("div","empty"), noSaves = nav === "saved" && !saved.size;
+  if (!items.length && (viewingSaved || loading || groups.some(k => sourceGroups[k].mode === "live"))) {
+    const empty = el("div","empty"), noSaves = viewingSaved && !saved.size;
     empty.append(el("strong","",loading ? "활동을 불러오는 중이에요." : noSaves ? "아직 저장한 활동이 없어요." : "조건에 맞는 활동이 없어요."));
     if (!loading) empty.append(el("p","",noSaves ? "활동 카드의 북마크를 누르면 여기에 모여요." : "공강 시간이나 지역, 예산을 바꿔보세요."));
     grid.append(empty);
@@ -279,7 +284,7 @@ function render() {
   $("more").hidden = items.length <= limit;
   const notes = [];
   if (items.length) notes.push("총 " + items.length + "개 중 " + Math.min(limit,items.length) + "개 표시");
-  if (nav !== "saved" && (filters.budget !== null || filters.district || $("free").checked)) notes.push("지역·요금이 확인되는 활동만 해당 조건에 포함해요.");
+  if (!viewingSaved && (filters.budget !== null || filters.district || $("free").checked)) notes.push("지역·요금이 확인되는 활동만 해당 조건에 포함해요.");
   $("summary").textContent = notes.join("　");
 }
 // 카드의 활동을 상세 창에 표시한다. 러닝타임과 극장 상영 회차를 구분한다.
@@ -308,14 +313,14 @@ function toggleSave(item) {
   $("announce").textContent = item.title + " " + message;
   $("saved-count").textContent = saved.size; render();
   const next = [...$("cards").querySelectorAll("[data-save]")].find(b => b.dataset.save === item.id)
-    || $("cards").querySelector("[data-save]") || document.querySelector('[data-nav="saved"]');
+    || $("cards").querySelector("[data-save]") || $("saved-nav");
   next.focus({preventScroll:true});
 }
 // 지역 선택과 검색 제출에 같은 폼 값을 적용하되 제출할 때만 결과로 이동한다.
 function applyFilters(scroll) {
   const previous = filters;
   $("date").value = seoulDate(); filters = readFilters();
-  if (nav === "saved") changeNav("all",false);
+  if (viewingSaved) changeView(false,false);
   limit = 6;
   if (["date", "start", "end", "region"].some(key => previous[key] !== filters[key])) load("events");
   else render();
@@ -333,11 +338,8 @@ $("finder").addEventListener("submit",e => {
 $("district").addEventListener("change",() => {
   if ($("finder").reportValidity()) applyFilters(false);
 });
-$("campus").addEventListener("click",() => {
-  $("district").value = ""; changeNav("culture",false); $("finder").requestSubmit();
-});
-document.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click",() => changeNav(b.dataset.nav)));
-document.querySelector(".logo").addEventListener("click",() => changeNav("all",false));
+$("saved-nav").addEventListener("click",() => changeView(true));
+document.querySelector(".logo").addEventListener("click",() => changeView(false,false));
 $("free").addEventListener("change",() => { limit = 6; render(); });
 $("more").addEventListener("click",() => { limit += 6; render(); });
 $("cards").addEventListener("click",e => {

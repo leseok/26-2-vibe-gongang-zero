@@ -20,15 +20,12 @@ a {color: inherit; text-decoration: none}
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {outline: 3px solid #6888fc; outline-offset: 3px}
 h1, h2, h3, p, fieldset {margin: 0}
 .wrap {width: min(1216px, 89%); margin-inline: auto}
-/* 상단 메뉴와 로고를 유지하면서 작은 화면에서는 메뉴를 줄 바꿈한다. */
+/* 로고와 저장한 활동 버튼을 헤더 양쪽에 배치한다. */
 .header {border-bottom: 1px solid var(--line); background: #fffefa}
-.top {display: flex; align-items: center; gap: 54px; min-height: 74px}
+.top {display: flex; align-items: center; gap: 12px; min-height: 74px}
 .logo {display: inline-flex; gap: 8px; align-items: center; white-space: nowrap}
 .logo b {font-size: 2rem; line-height: 1; letter-spacing: -.09em}
 .spark {width: 23px; height: 27px; background: var(--blue); clip-path: polygon(50% 0,63% 33%,99% 49%,65% 62%,49% 100%,36% 65%,0 50%,36% 36%)}
-nav {display: flex; align-self: stretch; gap: 27px}
-nav button {font-weight: 650; color: var(--soft); padding: 0 2px; border-bottom: 2px solid transparent}
-nav button[aria-pressed=true] {color: var(--blue); border-color: var(--blue)}
 .saved-nav {margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-weight: 650; font-size: .92rem}
 .saved-nav[aria-pressed=true] {color: var(--blue)}
 #saved-count {background: #eeeee7; min-width: 21px; border-radius: 20px; font: 600 .8rem/21px system-ui}
@@ -40,8 +37,6 @@ nav button[aria-pressed=true] {color: var(--blue); border-color: var(--blue)}
 h1 {font-size: clamp(3rem,4.5vw,4.4rem); font-weight: 850; letter-spacing: -.085em; line-height: 1.11; margin: 11px 0}
 h1 span {color: var(--blue); font-family: Arial,sans-serif; padding-left: .02em}
 .lead {color: #454b55; letter-spacing: -.04em; font-size: 1.07rem}
-.campus {display: inline-flex; align-items: center; gap: 8px; margin-top: 15px; padding: 0; font-size: .86rem; color: var(--blue); font-weight: 650}
-.pin {width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50% 50% 0 50%; transform: translateY(-2px) rotate(45deg)}
 .hero-art {width: auto; max-width: 100%; height: clamp(210px,22vw,303px); justify-self: center; object-fit: contain; mix-blend-mode: multiply; mask-image: linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent),linear-gradient(0deg,transparent,#000 7%,#000 95%,transparent); mask-composite: intersect; pointer-events: none}
 /* 검색 폼의 날짜, 공강 시간, 지역과 예산을 같은 높이로 정렬한다. */
 .finder {padding: 24px 29px 20px; background: #fff; border: 1px solid var(--line); border-radius: 21px; box-shadow: 0 5px 18px #29374709}
@@ -130,7 +125,7 @@ dt {color: var(--soft)} dd {margin: 0; overflow-wrap: anywhere}
   .search {font-size: .92rem; padding-inline: 8px}
 }
 @media(max-width:800px) {
-  .top {gap: 24px; min-height: 62px} nav {gap: 15px}
+  .top {min-height: 62px}
   .fields {grid-template-columns: 1fr 1.4fr}
   .search {grid-column: 1/-1}
   .cards {grid-template-columns: repeat(2,minmax(0,1fr))}
@@ -139,17 +134,13 @@ dt {color: var(--soft)} dd {margin: 0; overflow-wrap: anywhere}
 }
 @media(max-width:560px) {
   .wrap {width: 91%}
-  .top {flex-wrap:wrap; gap:0; padding-top: 13px}
   .logo b {font-size: 1.7rem}
-  nav {order: 3; width:100%; gap: 21px; margin-top: 5px}
-  nav button {padding: 9px 0; font-size: .9rem}
   .saved-nav {font-size: .85rem}
   .hero {grid-template-columns: 1fr; position:relative; padding: 27px 0 19px}
   .hero-copy {padding:0}
   h1 {font-size: 2.8rem; max-width: 75%}
   .hero-art {position:absolute; right:-2%; top:46px; z-index:-1; width:38%; height:auto}
   .lead {font-size: .94rem}
-  .campus {margin-top: 9px}
   .finder {padding: 17px 13px; border-radius: 15px}
   .finder-title {gap: 7px}
   .finder-title h2 {font-size: 1.05rem}

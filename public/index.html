@@ -11,16 +11,11 @@
 </head>
 <body>
   <a class="skip" href="#finder">활동 찾기로 건너뛰기</a>
-  <!-- 전체 탐색, 출처별 탐색, 브라우저에 저장한 활동을 전환한다. -->
+  <!-- 홈과 브라우저에 저장한 활동으로 이동한다. -->
   <header class="header">
     <div class="wrap top">
       <a class="logo" href="#top" aria-label="공강제로 홈"><span class="spark" aria-hidden="true"></span><b>공강제로</b></a>
-      <nav aria-label="주 메뉴">
-        <button type="button" data-nav="all" aria-pressed="true">발견하기</button>
-        <button type="button" data-nav="culture" aria-pressed="false">문화행사</button>
-        <button type="button" data-nav="movie" aria-pressed="false">영화</button>
-      </nav>
-      <button class="saved-nav" data-nav="saved" aria-pressed="false"><span class="bookmark-icon" aria-hidden="true"></span>저장한 활동 <span id="saved-count">0</span></button>
+      <button type="button" class="saved-nav" id="saved-nav" aria-pressed="false"><span class="bookmark-icon" aria-hidden="true"></span>저장한 활동 <span id="saved-count">0</span></button>
     </div>
   </header>
   <main class="wrap" id="top">
@@ -29,7 +24,6 @@
         <p class="eyebrow"><span></span>수업과 수업 사이, 나를 위한 시간</p>
         <h1 id="hero-title">오늘 공강,<br>어떻게 보낼까<span>?</span></h1>
         <p class="lead">서울의 전시·공연·영화를 한곳에서 찾아보세요.</p>
-        <button type="button" class="campus" id="campus"><span class="pin" aria-hidden="true"></span>숭실대학교 주변에서 찾기 <span aria-hidden="true">›</span></button>
       </div>
       <img class="hero-art" src="assets/hero.webp" alt="" fetchpriority="high">
     </section>
