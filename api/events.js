@@ -1,12 +1,12 @@
 import { activityHandler } from "../lib/activity-api.mjs";
-import { createTourApi } from "../lib/tour-api.js";
+import { createTourApi, SEOUL_DISTRICT_CODES } from "../lib/tour-api.js";
 import { calendarDate, todayInKorea, minutesOf } from "../lib/activity-schedule.js";
 import { recommend } from "../lib/recommendations.js";
 
 // date는 앱을 연 날의 한국 날짜여야 하며, 생략하면 서버에서 같은 기준으로 계산합니다.
 function readQuery(requestUrl, now) {
   const params = new URL(requestUrl, "http://localhost").searchParams;
-  for (const name of ["date", "startTime", "endTime", "scope"]) {
+  for (const name of ["date", "startTime", "endTime", "scope", "district"]) {
     if (params.getAll(name).length > 1) throw new Error(name + "은 하나만 입력해주세요.");
   }
 
@@ -27,10 +27,15 @@ function readQuery(requestUrl, now) {
   }
 
   const scope = params.get("scope") ?? "auto";
-  if (!["auto", "nearby", "seoul"].includes(scope)) {
-    throw new Error("scope는 auto, nearby, seoul 중 하나여야 해요.");
+  if (!["auto", "nearby", "seoul", "district"].includes(scope)) {
+    throw new Error("scope는 auto, nearby, seoul, district 중 하나여야 해요.");
   }
-  return { date, startTime, endTime, start, end, scope };
+  const district = params.get("district");
+  const districtCode = SEOUL_DISTRICT_CODES.get(district);
+  if (scope === "district" ? !districtCode : district !== null) {
+    throw new Error("자치구를 검색하려면 scope=district와 서울 자치구 이름을 함께 입력해주세요.");
+  }
+  return { date, startTime, endTime, start, end, scope, districtCode };
 }
 
 // Vercel과 로컬 Node 서버가 동일한 응답 경로를 사용합니다.
@@ -87,7 +92,7 @@ let recommendations;
 // 날짜만 보내는 기존 화면은 행사 목록을 사용하고, 공강 조건을 보내면 추천을 실행합니다.
 export default function events(req, res) {
   const { searchParams } = new URL(req.url, "http://localhost");
-  if (!["startTime", "endTime", "scope"].some((name) => searchParams.has(name))) {
+  if (!["startTime", "endTime", "scope", "district"].some((name) => searchParams.has(name))) {
     return existingEvents(req, res);
   }
 

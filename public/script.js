@@ -1,6 +1,6 @@
 "use strict";
 // 행사·영화의 응답 상태를 독립적으로 관리한다. 한 출처가 실패해도 다른 결과를 표시한다.
-const {districts, moods, types, seoulDate, minutes, fits} = window.GonggangZeroData;
+const {districts, types, seoulDate, minutes, fits} = window.GonggangZeroData;
 const $ = id => document.getElementById(id);
 const sourceGroups = {
   events: {name: "문화행사", mode: "loading", items: [], request: 0},
@@ -20,7 +20,7 @@ function readSaved() {
   } catch { return new Map(); }
 }
 const saved = readSaved();
-let nav = "all", type = "all", mood = "혼자 조용히", limit = 6;
+let nav = "all", type = "all", limit = 6;
 let filters, shownItems = new Map();
 // API 값을 textContent로 넣어 카드에 외부 HTML이 실행되지 않게 한다.
 function el(tag, cls, value) {
@@ -58,14 +58,10 @@ function scrollResults() {
   $("results").focus({preventScroll: true});
   $("results").scrollIntoView({block:"start"});
 }
-// 현재 메뉴, 유형, 기분에 맞춰 버튼의 선택 상태를 갱신한다.
+// 현재 메뉴와 활동 유형에 맞춰 버튼의 선택 상태를 갱신한다.
 function drawControls() {
   document.querySelectorAll("[data-nav]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nav === nav)));
   $("saved-count").textContent = saved.size;
-  $("mood-pills").replaceChildren(...moods.map(name => control(name, name === mood, () => {
-    mood = name; limit = 6; drawControls(); render();
-    [...$("mood-pills").children].find(b => b.textContent === name)?.focus({preventScroll:true});
-  })));
   const choices = nav === "movie" ? ["movie"] : nav === "culture" ? ["all","exhibit","show","other"] : ["all","exhibit","show","movie","other"];
   $("type-tabs").replaceChildren(...choices.map(key => control(types[key], type === key, () => {
     type = key; limit = 6; drawControls(); render();
@@ -86,9 +82,8 @@ function recommendationCards(rows) {
     if (items.has(id)) continue;
     const {startTime, endTime, availableStartTime, availableEndTime} = row.schedule;
     const type = types[row.activityType] ? row.activityType : "other";
-    const moods = type === "exhibit" ? ["혼자 조용히"] : type === "show" ? ["친구와 함께"] : ["새로운 경험"];
     items.set(id, {
-      id, title: row.title, type, moods, category: row.category, source: "한국관광공사",
+      id, title: row.title, type, category: row.category, source: "한국관광공사",
       place: row.venue, district: row.district, address: row.address, link: row.detailUrl,
       startDate: row.date, endDate: row.date, fee: row.fee, price: row.price ?? null, image: row.image,
       hours: startTime + "~" + endTime, fixed: row.schedule.mode === "fixed",
@@ -97,49 +92,40 @@ function recommendationCards(rows) {
   }
   return [...items.values()];
 }
-// 주변과 서울 전체를 같은 조건으로 조회한다. 조회 실패는 빈 결과와 구분한다.
-async function loadEvents(scope) {
+// 선택한 범위만 조회하고 실패와 빈 결과를 구분한다.
+async function loadEvents() {
   const group = sourceGroups.events;
   const request = ++group.request;
-  const {date, start, end, region} = filters;
-  const explicitRegion = Boolean(region);
-  let area = scope || (explicitRegion ? "seoul" : "nearby");
+  const {date, start, end, region, district} = filters;
+  const scope = district ? "district" : region === "seoul" ? "seoul" : "nearby";
   group.items = []; group.mode = "loading"; group.message = "";
-  group.scope = area; group.retryScope = area; render();
+  group.scope = scope; render();
   if (location.protocol === "file:") {
     group.mode = "no-server"; render(); return;
   }
 
   try {
-    async function search() {
-      const query = new URLSearchParams({date, startTime: start, endTime: end, scope: area});
-      const response = await fetch("api/events?" + query, {
-        headers: {Accept: "application/json"}, signal: AbortSignal.timeout(65000)
-      });
-      const contentType = response.headers.get("content-type") || "";
-      if (response.status === 404 || (response.ok && contentType.includes("text/html"))) return null;
-      if (!contentType.includes("application/json")) throw new Error();
-      return response.json();
-    }
-    let data = await search();
-    if (request !== group.request) return;
-    if (area === "nearby" && data?.status === "empty" && data.canExpand === true) {
-      area = "seoul"; group.scope = area; group.retryScope = area;
-      group.message = "주변에 조건에 맞는 활동이 없어 서울 전체에서 찾고 있어요.";
-      render();
-      data = await search();
+    const query = new URLSearchParams({date, startTime: start, endTime: end, scope});
+    if (district) query.set("district", district);
+    const response = await fetch("api/events?" + query, {
+      headers: {Accept: "application/json"}, signal: AbortSignal.timeout(65000)
+    });
+    const contentType = response.headers.get("content-type") || "";
+    if (response.status === 404 || (response.ok && contentType.includes("text/html"))) {
       if (request !== group.request) return;
+      group.mode = "no-server"; render(); return;
     }
-    if (!data) {
-      group.mode = "no-server"; group.message = "";
-    } else if (["ok", "empty", "partial"].includes(data.status) && Array.isArray(data.items)) {
+    if (!contentType.includes("application/json")) throw new Error();
+    const data = await response.json();
+    if (request !== group.request) return;
+    if (["ok", "empty", "partial"].includes(data?.status) && Array.isArray(data.items)) {
       group.items = recommendationCards(data.items);
       group.mode = data.status === "partial" ? "partial" : "live";
       group.message = data.status === "partial" ? data.message : "";
     } else {
-      group.mode = data.issues?.includes("TOUR_API_KEY_MISSING") ? "unconfigured" : "error";
-      group.message = data.issues?.includes("TOUR_API_LIMIT")
-        ? "관광공사 조회 한도에 도달했어요. 잠시 뒤 다시 시도해 주세요." : data.message;
+      group.mode = data?.issues?.includes("TOUR_API_KEY_MISSING") ? "unconfigured" : "error";
+      group.message = data?.issues?.includes("TOUR_API_LIMIT")
+        ? "관광공사 조회 한도에 도달했어요. 잠시 뒤 다시 시도해 주세요." : data?.message;
     }
   } catch {
     if (request !== group.request) return;
@@ -178,18 +164,16 @@ function relevantGroups() {
   if (nav === "culture" || type !== "all") return ["events"];
   return ["events","movies"];
 }
-// 지역·날짜·시간·예산 필터를 적용한 후 취향이 일치하는 활동을 먼저 표시한다.
+// 지역·날짜·시간·예산과 활동 유형·무료 여부를 적용한다.
 function selectItems() {
   let items = nav === "saved" ? [...saved.values()].reverse()
     : relevantGroups().flatMap(key => sourceGroups[key].items).filter(item => fits(item, filters));
   items = items.filter(item => (type === "all" || type === item.type) && (!$("free").checked || item.price === 0));
   if (nav === "saved") return items;
-  const score = item => Number(mood !== "전체" && item.moods?.includes(mood));
-  items.sort((a,b) => score(b) - score(a));
   // 발견 화면에서는 첫 줄에서 문화행사와 영화 모두를 비교할 수 있게 한다.
   if (nav === "all" && type === "all") {
     const movie = items.findIndex(item => item.type === "movie");
-    if (movie > 2 && score(items[movie]) === score(items[2])) items.splice(2, 0, ...items.splice(movie,1));
+    if (movie > 2) items.splice(2, 0, ...items.splice(movie,1));
   }
   return items;
 }
@@ -258,7 +242,7 @@ function render() {
   $("results-title").textContent = labels[nav];
   $("results-desc").textContent = nav === "saved" ? "이 브라우저에 저장한 활동을 다시 볼 수 있어요."
     : nav === "movie" || type === "movie" ? "일별 관객 수 기준 순위예요. 상영 회차와 요금은 극장에서 확인하세요."
-    : "날짜와 취향에 맞는 문화행사와 영화를 찾아보세요.";
+    : "공강 시간과 지역에 맞는 문화행사와 영화를 찾아보세요.";
   const groups = relevantGroups();
   const states = {loading:"조회 중",error:"연결 오류",unconfigured:"키 미설정","no-server":"서버 연결 필요",live:"실제 데이터",partial:"일부 결과"};
   $("mode").textContent = groups.map(k => sourceGroups[k].name + " · " + states[sourceGroups[k].mode]).join("　");
@@ -273,17 +257,14 @@ function render() {
   }
   if (groups.includes("events")) {
     const events = sourceGroups.events;
-    if (events.scope === "seoul") {
-      $("messages").append(el("p","","검색 범위 · " + (filters.district || "서울 전체")));
-    } else {
-      $("messages").append(el("p","","검색 범위 · 숭실대학교 주변 6개 자치구"));
-    }
-    if (events.mode === "loading" && events.message) $("messages").append(el("p","",events.message));
+    const area = events.scope === "district" ? filters.district : events.scope === "seoul"
+      ? "서울 전체" : "숭실대학교 주변 6개 자치구";
+    $("messages").append(el("p","","검색 범위 · " + area));
   }
   for (const key of groups.filter(k => ["error","partial"].includes(sourceGroups[k].mode))) {
     const line = el("div","", (sourceGroups[key].message || sourceGroups[key].name + " 조회에 실패했어요.") + " ");
     const retry = el("button","", "다시 조회"); retry.type = "button";
-    retry.addEventListener("click", () => key === "events" ? loadEvents(sourceGroups.events.retryScope) : load(key)); line.append(retry); $("messages").append(line);
+    retry.addEventListener("click", () => load(key)); line.append(retry); $("messages").append(line);
   }
   const items = selectItems();
   shownItems = new Map(items.map(item => [item.id,item]));
@@ -330,6 +311,16 @@ function toggleSave(item) {
     || $("cards").querySelector("[data-save]") || document.querySelector('[data-nav="saved"]');
   next.focus({preventScroll:true});
 }
+// 지역 선택과 검색 제출에 같은 폼 값을 적용하되 제출할 때만 결과로 이동한다.
+function applyFilters(scroll) {
+  const previous = filters;
+  $("date").value = seoulDate(); filters = readFilters();
+  if (nav === "saved") changeNav("all",false);
+  limit = 6;
+  if (["date", "start", "end", "region"].some(key => previous[key] !== filters[key])) load("events");
+  else render();
+  if (scroll) scrollResults();
+}
 // 서울 기준 기본 날짜를 넣고 검색 폼, 저장 버튼, 상세 창에 이벤트를 연결한다.
 $("date").value = seoulDate();
 for (const d of districts) $("district").add(new Option(d,d));
@@ -337,12 +328,10 @@ filters = readFilters(); updateDuration();
 for (const id of ["start","end"]) $(id).addEventListener("input",updateDuration);
 $("finder").addEventListener("submit",e => {
   e.preventDefault();
-  const previous = filters;
-  $("date").value = seoulDate(); filters = readFilters();
-  if (nav === "saved") changeNav("all",false);
-  limit = 6; render();
-  if (["date", "start", "end", "region"].some(key => previous[key] !== filters[key])) load("events");
-  scrollResults();
+  applyFilters(true);
+});
+$("district").addEventListener("change",() => {
+  if ($("finder").reportValidity()) applyFilters(false);
 });
 $("campus").addEventListener("click",() => {
   $("district").value = ""; changeNav("culture",false); $("finder").requestSubmit();

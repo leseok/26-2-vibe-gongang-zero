@@ -1,7 +1,6 @@
-// 서울 지역과 유형, 취향 목록을 검색 폼과 카드에서 공통으로 사용한다.
+// 서울 지역과 활동 유형을 검색 폼과 카드에서 공통으로 사용한다.
 window.GonggangZeroData = (() => {
   const districts = "강남구 강동구 강북구 강서구 관악구 광진구 구로구 금천구 노원구 도봉구 동대문구 동작구 마포구 서대문구 서초구 성동구 성북구 송파구 양천구 영등포구 용산구 은평구 종로구 중구 중랑구".split(" ");
-  const moods = ["전체", "혼자 조용히", "친구와 함께", "새로운 경험", "가볍게 산책"];
   const types = {all: "전체", exhibit: "전시", show: "공연·축제", movie: "영화", other: "기타 문화"};
   // 접속 기기의 시간대와 관계없이 서울 기준 오늘을 YYYY-MM-DD로 반환한다.
   function seoulDate() {
@@ -27,5 +26,5 @@ window.GonggangZeroData = (() => {
     if (item.fixed) return start <= from && until <= end;
     return Math.min(end, until) - Math.max(start, from) >= (item.minutes || 1);
   }
-  return {districts, moods, types, seoulDate, minutes, fits};
+  return {districts, types, seoulDate, minutes, fits};
 })();
