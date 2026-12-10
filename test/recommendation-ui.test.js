@@ -15,6 +15,7 @@ function mount(eventReplies) {
     addEventListener(name, handler) { this.handlers[name] = handler; }
     setAttribute() {}
     setCustomValidity() {}
+    reportValidity() { return true; }
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = nodes; }
     add() {}
@@ -46,28 +47,57 @@ function mount(eventReplies) {
   return {requests, element};
 }
 
-test("공강 시간을 보내고 주변 정상 0건에만 서울로 확대해 카드를 표시한다", async () => {
+function activity(id, title, district, price = null) {
+  return {
+    id, title, activityType: "exhibit", venue: "전시장", district, price,
+    detailUrl: "https://example.com/event",
+    schedule: {mode: "open", startTime: "10:00", endTime: "16:00",
+      availableStartTime: "12:00", availableEndTime: "14:00"}
+  };
+}
+
+test("지역 선택을 즉시 적용하고 주변 0건을 서울 전체로 확대하지 않는다", async () => {
   const {requests, element} = mount([
     Response.json({status: "empty", canExpand: true, items: []}),
-    Response.json({status: "ok", items: [{
-      id: "52", title: "테스트 전시", activityType: "exhibit", venue: "전시장", district: "종로구",
-      detailUrl: "https://example.com/event",
-      schedule: {mode: "open", startTime: "10:00", endTime: "16:00",
-        availableStartTime: "12:00", availableEndTime: "14:00"}
-    }]}),
+    Response.json({status: "ok", items: [
+      activity("52", "마포 전시", "마포구", 0),
+      activity("53", "마포 박물관", "마포구"),
+      activity("54", "종로 전시", "종로구")
+    ]}),
+    Response.json({status: "ok", items: [activity("54", "종로 전시", "종로구")]}),
     Response.json({status: "ok", items: []})
   ]);
   await new Promise(setImmediate);
-  assert.deepEqual(requests.map(({query}) => query.scope), ["nearby", "seoul"]);
+  assert.deepEqual(requests.map(({query}) => query.scope), ["nearby"]);
   assert.equal(requests[0].query.startTime, "12:00");
-  assert.equal(requests[1].query.endTime, "14:00");
-  assert.match(requests[1].notice, /서울 전체에서 찾고 있어요/);
-  assert.match(element("cards").text, /테스트 전시.*방문 가능 12:00–14:00/);
+  assert.match(element("cards").text, /조건에 맞는 활동이 없어요/);
+
+  element("district").value = "마포구";
+  element("district").handlers.change();
+  await new Promise(setImmediate);
+  assert.equal(requests[1].query.scope, "district");
+  assert.equal(requests[1].query.district, "마포구");
+  assert.match(requests[1].notice, /검색 범위 · 마포구/);
+  assert.match(element("cards").text, /마포 전시.*방문 가능 12:00–14:00/);
+  assert.match(element("cards").text, /마포 박물관.*가격 미확인/);
+  assert.doesNotMatch(element("cards").text, /종로 전시/);
+  element("free").checked = true;
+  element("free").handlers.change();
+  assert.match(element("cards").text, /마포 전시/);
+  assert.doesNotMatch(element("cards").text, /마포 박물관/);
+  element("free").checked = false;
+
+  element("district").value = "seoul";
+  element("district").handlers.change();
+  await new Promise(setImmediate);
+  assert.equal(requests[2].query.scope, "seoul");
+  assert.equal(requests[2].query.district, undefined);
+  assert.match(element("cards").text, /종로 전시/);
   element("end").value = "13:15";
   element("finder").handlers.submit({preventDefault() {}});
   await new Promise(setImmediate);
-  assert.equal(requests[2].query.endTime, "13:15");
-  assert.equal(requests[2].query.scope, "nearby");
+  assert.equal(requests[3].query.endTime, "13:15");
+  assert.equal(requests[3].query.scope, "seoul");
 });
 
 test("호출 제한을 빈 결과로 처리하지 않고 재시도를 안내한다", async () => {

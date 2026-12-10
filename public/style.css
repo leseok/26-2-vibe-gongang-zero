@@ -63,11 +63,8 @@ h1 span {color: var(--blue); font-family: Arial,sans-serif; padding-left: .02em}
 .search {display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 45px}
 .glass {display: inline-block; position: relative; width: 14px; height: 14px; border: 1.8px solid currentColor; border-radius: 50%; margin-right: 3px}
 .glass:after {content: ""; position: absolute; width: 6px; height: 2px; background: currentColor; right: -5px; bottom: -2px; transform: rotate(48deg)}
-.moods,.pills,.tabs {display: flex; align-items: center; flex-wrap: wrap; gap: 7px}
-.moods {gap: 12px; border-top: 1px solid #eeeee8; padding-top: 14px; margin-top: 18px}
-.moods strong {font-size: .87rem}
-.pills button,.tabs button {padding: 5px 13px; border-radius: 20px; border: 1px solid var(--line); font-size: .86rem; color: #53606d; font-weight: 600; background: #fff}
-.pills button[aria-pressed=true] {background: #edf2ff; color: var(--blue); border-color: #aabef3}
+.tabs {display: flex; align-items: center; flex-wrap: wrap; gap: 7px}
+.tabs button {padding: 5px 13px; border-radius: 20px; border: 1px solid var(--line); font-size: .86rem; color: #53606d; font-weight: 600; background: #fff}
 .tabs button[aria-pressed=true] {background: var(--ink); color: white; border-color: var(--ink)}
 .results {margin: 36px 0 48px; scroll-margin-top: 18px; outline: 0}
 .section-head,.toolbar,.footer-inner {display: flex; align-items: center; justify-content: space-between; gap: 12px}
@@ -160,9 +157,8 @@ dt {color: var(--soft)} dd {margin: 0; overflow-wrap: anywhere}
   .fields input,.fields select {font-size: .86rem; padding-inline: 5px}
   .time-inputs {padding-inline: 1px; gap: 1px}
   .time-inputs input {padding-inline: 0}
-  .pills,.tabs {gap: 5px}
-  .pills button,.tabs button {padding: 4px 9px; font-size: .79rem}
-  .moods {gap: 8px}
+  .tabs {gap: 5px}
+  .tabs button {padding: 4px 9px; font-size: .79rem}
   .results {margin-top: 28px}
   .section-head {align-items: flex-start; flex-direction: column; gap: 5px}
   .section-head p {font-size: .88rem}

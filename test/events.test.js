@@ -200,6 +200,55 @@ async function invoke(handler, url, method = "GET") {
   return res;
 }
 
+test("선택한 자치구 코드만 요청하고 다른 구 응답과 서울 전체 확대를 제외한다", async () => {
+  const { client, calls } = mockTourApi((operation, params) => {
+    if (operation === "searchFestival2" && params.lDongSignguCd === "110") {
+      return [festival("1", "110"), festival("2", "590")];
+    }
+    if (operation === "detailIntro2") {
+      return [{ eventhomepage: "https://events.example/", playtime: "매일 13:00~14:00" }];
+    }
+  });
+  const handler = makeHandler({ client, now: () => new Date("2026-11-25T15:10:00Z") });
+  const url = "/api/events?startTime=12:00&endTime=14:00";
+  const result = await invoke(handler, url + "&scope=district&district=" + encodeURIComponent("종로구"));
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.scope, "district");
+  assert.deepEqual(result.body.districts, ["종로구"]);
+  assert.deepEqual(result.body.items.map(({ id, district }) => [id, district]), [["1", "종로구"]]);
+  const lists = calls.filter(({ operation }) => !operation.startsWith("detail"));
+  assert.equal(lists.length, 3);
+  assert.ok(lists.every(({ lDongSignguCd }) => lDongSignguCd === "110"));
+
+  const empty = await invoke(handler, url + "&scope=district&district=" + encodeURIComponent("마포구"));
+  assert.equal(empty.body.status, "empty");
+  assert.equal(empty.body.canExpand, false);
+  assert.equal(empty.body.expanded, false);
+  assert.ok(calls.filter(({ operation }) => !operation.startsWith("detail"))
+    .every(({ lDongSignguCd }) => ["110", "440"].includes(lDongSignguCd)));
+
+  for (const query of ["&scope=district", "&scope=district&district=110",
+    "&scope=seoul&district=110", "&scope=district&district=110&district=590"]) {
+    assert.equal((await invoke(handler, url + query)).statusCode, 400);
+  }
+});
+
+test("숭실대학교 주변 검색에 여섯 구의 결과를 모두 포함한다", async () => {
+  const { client } = mockTourApi((operation, params) => {
+    if (operation === "searchFestival2") {
+      const code = params.lDongSignguCd;
+      return [{ ...festival(code, code), addr1: "" }];
+    }
+    if (operation === "detailIntro2") {
+      return [{ eventplace: "공연장", eventhomepage: "https://events.example/", playtime: "매일 13:00~14:00" }];
+    }
+  });
+  const result = await recommend(client, { ...QUERY, scope: "nearby" });
+  assert.equal(result.status, "ok");
+  assert.deepEqual(new Set(result.items.map(({ district }) => district)),
+    new Set(["관악구", "동작구", "영등포구", "강남구", "용산구", "서초구"]));
+});
+
 test("한국 날짜 자정, 공강 입력 오류, 누락된 인증키를 HTTP 응답으로 구분한다", async () => {
   const now = () => new Date("2026-11-25T15:10:00Z");
   const { client } = mockTourApi(() => []);
